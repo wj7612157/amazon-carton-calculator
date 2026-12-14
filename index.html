@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>亚马逊箱规计算器 · 外箱尺寸与重量</title>
+<style>
+:root{
+  --bg:#f5f6f8;
+  --card:#ffffff;
+  --border:#e9ebf0;
+  --border-strong:#d6dae3;
+  --text:#111827;
+  --dim:#5c6573;
+  --dim2:#868f9d;
+  --primary:#2563eb;
+  --primary-strong:#1d4ed8;
+  --primary-soft:#eff6ff;
+  --primary-line:#c7ddff;
+  --ok:#047857;
+  --ok-soft:#ecfdf5;
+  --ok-line:#a7f3d0;
+  --warn:#b45309;
+  --warn-soft:#fffbeb;
+  --warn-line:#fde68a;
+  --bad:#b91c1c;
+  --bad-soft:#fef2f2;
+  --bad-line:#fecaca;
+  --mono:ui-monospace,"SF Mono",Consolas,"Liberation Mono",monospace;
+  --shadow-sm:0 1px 2px rgba(17,24,39,.05);
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+.wrap{max-width:1440px;margin:0 auto;padding:22px 22px 64px}
+h1{font-size:17px;font-weight:600;margin:0;letter-spacing:-.01em}
+.sub{color:var(--dim2);font-size:12px;margin:3px 0 0}
+.brand{display:flex;align-items:flex-start;gap:10px}
+.logo{width:30px;height:30px;border-radius:8px;background:var(--primary);display:flex;
+  align-items:center;justify-content:center;flex:0 0 auto;margin-top:1px;
+  box-shadow:0 1px 3px rgba(37,99,235,.28)}
+header.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+
+.tabs{display:flex;gap:2px;background:#ebeef3;padding:3px;border-radius:9px}
+.tabs button{border:0;background:transparent;padding:6px 13px;border-radius:7px;cursor:pointer;
+  font-size:12px;color:var(--dim);font-family:inherit;font-weight:500;white-space:nowrap;
+  transition:background .15s ease,color .15s ease}
+.tabs button:hover{color:var(--text)}
+.tabs button.on{background:var(--card);color:var(--text);box-shadow:var(--shadow-sm)}
+
+.unit-switch{display:flex;gap:2px;background:#ebeef3;padding:3px;border-radius:9px}
+.unit-switch button{border:0;background:transparent;padding:6px 10px;border-radius:7px;cursor:pointer;
+  font-size:11.5px;color:var(--dim);font-family:inherit;font-weight:500;white-space:nowrap;
+  transition:background .15s ease,color .15s ease}
+.unit-switch button:hover{color:var(--text)}
+.unit-switch button.on{background:var(--card);color:var(--primary-strong);box-shadow:var(--shadow-sm)}
+
+.layout{display:grid;grid-template-columns:404px minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1100px){.layout{grid-template-columns:1fr}}
+
+.panel{background:var(--card);border:1px solid var(--border);border-radius:11px;margin-bottom:12px;overflow:hidden}
+.panel-h{display:flex;justify-content:space-between;align-items:center;
+  padding:11px 15px;border-bottom:1px solid var(--border);background:#fafbfc}
+.panel-h h2{font-size:12.5px;font-weight:600;margin:0;letter-spacing:.01em}
+.panel-h .hint{font-size:11px;color:var(--dim2);font-weight:400}
+.panel-b{padding:15px}
+
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:11px;color:var(--dim);font-weight:500}
+.field label .u-fix{font-weight:400;color:var(--dim2);font-size:10.5px}
+input,select{width:100%;padding:0 10px;height:33px;border:1px solid var(--border-strong);border-radius:7px;
+  font-size:12.5px;font-family:inherit;color:var(--text);background:var(--card);outline:none;
+  transition:border-color .15s ease,box-shadow .15s ease}
+input:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+input[type=number]{font-variant-numeric:tabular-nums}
+select{cursor:pointer}
+
+.sites{display:flex;flex-wrap:wrap;gap:6px}
+.site-chip{min-width:72px;border:1px solid var(--border-strong);background:var(--card);border-radius:8px;
+  padding:6px 10px;font-size:12px;cursor:pointer;font-family:inherit;color:var(--dim);
+  font-weight:500;transition:border-color .15s ease,background .15s ease,color .15s ease;
+  line-height:1.25;display:flex;flex-direction:column;gap:1px;text-align:left}
+.site-chip:hover{border-color:var(--primary-line);background:#fbfdff}
+.site-chip.on{background:var(--primary-soft);border-color:var(--primary-line);color:var(--primary-strong)}
+.site-chip small{font-size:10px;font-weight:400;opacity:.68;letter-spacing:.01em}
+
+.rows{display:flex;flex-direction:column;gap:8px}
+.row-card{border:1px solid var(--border);border-radius:9px;padding:11px 12px;background:#fbfcfd;
+  position:relative;transition:border-color .15s ease}
+.row-card:hover{border-color:var(--border-strong)}
+.row-head{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.row-head input{flex:1;padding:0 9px;font-size:12.5px;font-weight:500;height:30px;background:var(--card)}
+.del{border:0;background:transparent;color:var(--dim2);cursor:pointer;font-size:16px;line-height:1;
+  padding:2px 6px;border-radius:5px;flex:0 0 auto;opacity:.4;transition:opacity .15s ease,background .15s ease,color .15s ease}
+.row-card:hover .del,.row-card:focus-within .del{opacity:1}
+.del:hover{background:var(--bad-soft);color:var(--bad)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+
+.add-row{width:100%;margin-top:10px;padding:8px;border:1px dashed var(--border-strong);
+  background:transparent;border-radius:8px;font-size:12px;color:var(--dim);cursor:pointer;font-family:inherit;
+  transition:.15s ease}
+.add-row:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
+
+.param-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+
+.btn{padding:7px 14px;border:1px solid var(--border-strong);background:var(--card);border-radius:8px;
+  font-size:12.5px;font-family:inherit;cursor:pointer;color:var(--text);font-weight:500;
+  transition:.15s ease}
+.btn:hover{background:#f8f9fb;border-color:var(--dim2)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover{background:var(--primary-strong);border-color:var(--primary-strong)}
+
+.res-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.res-title{font-size:12.5px;font-weight:600;color:var(--dim);letter-spacing:.02em}
+
+.sku-card{background:var(--card);border:1px solid var(--border);border-radius:12px;
+  margin-bottom:14px;overflow:hidden}
+.sku-card-h{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;
+  justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;background:#fafbfc}
+.sku-name{font-size:13.5px;font-weight:600}
+.sku-meta{font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.sku-card-b{padding:16px}
+
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;font-weight:500;color:var(--dim);font-size:11px;padding:8px 10px;
+  border-bottom:1px solid var(--border);white-space:nowrap;background:#fafbfc;letter-spacing:.02em}
+td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+tbody tr{transition:background .12s ease}
+tbody tr:hover{background:#f9fafc}
+tr:last-child td{border-bottom:0}
+td.num,th.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.best-row{background:#f1fbf6}
+.best-row:hover{background:#eaf8f1}
+.best-row td{border-bottom-color:var(--ok-line)}
+
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2.5px 7px;border-radius:5px;
+  font-size:10.5px;font-weight:500;white-space:nowrap;line-height:1.5}
+.b-ok{background:var(--ok-soft);color:var(--ok)}
+.b-warn{background:var(--warn-soft);color:var(--warn)}
+.b-bad{background:var(--bad-soft);color:var(--bad)}
+.b-neutral{background:#f3f4f6;color:var(--dim)}
+.b-primary{background:var(--primary-soft);color:var(--primary-strong)}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#f8f9fb;border-radius:9px;padding:10px 12px}
+.kpi .k{font-size:11px;color:var(--dim);margin-bottom:3px}
+.kpi .v{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.5px;line-height:1.2}
+.kpi .v small{font-size:11px;font-weight:400;color:var(--dim);margin-left:2px}
+
+.rec{background:#f7faff;border:1px solid var(--primary-line);border-left:3px solid var(--primary);
+  border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.rec-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:11px;flex-wrap:wrap}
+.rec-dim{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.6px;line-height:1.2}
+.rec-dim span{font-size:12px;font-weight:400;color:var(--dim);letter-spacing:0;margin-left:4px}
+
+.tagline{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.tag{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:3.5px 8px;
+  font-size:11px;color:var(--dim)}
+.tag b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+
+.diagram{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:12px;
+  padding-top:12px;border-top:1px dashed var(--border)}
+.dg{text-align:center}
+.dg svg{display:block;margin:0 auto}
+.dg-cap{font-size:10.5px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums}
+.dg-note{font-size:11.5px;color:var(--dim);margin-top:10px;line-height:1.75;width:100%}
+.dg-note b{color:var(--text);font-weight:600}
+
+.empty{text-align:center;color:var(--dim2);font-size:12.5px;padding:52px 20px}
+.issue-list{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:3px}
+.issue-list li{font-size:11.5px;color:var(--bad);display:flex;gap:5px;align-items:flex-start}
+.issue-list li::before{content:"·";font-weight:700}
+.label-box{margin-top:11px;background:var(--warn-soft);border:1px solid var(--warn-line);border-radius:9px;padding:10px 12px}
+.label-box .lt{font-size:11px;font-weight:600;color:var(--warn);margin-bottom:5px}
+.label-box ul{margin:0;padding-left:16px;font-size:11px;color:#92400e;line-height:1.7}
+.section-t{font-size:11px;font-weight:600;color:var(--dim2);margin:0 0 8px;letter-spacing:.02em}
+.note{font-size:11px;color:var(--dim);line-height:1.7;margin:9px 0 0;padding-top:9px;border-top:1px dashed var(--border)}
+.warn-strip{background:var(--warn-soft);border:1px solid var(--warn-line);border-radius:9px;
+  padding:10px 13px;font-size:11.5px;color:var(--warn);margin-bottom:13px;line-height:1.65}
+.warn-strip b{font-weight:600}
+.scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.scroll-x::-webkit-scrollbar{height:8px}
+.scroll-x::-webkit-scrollbar-thumb{background:#d6dae3;border-radius:4px}
+.scroll-x::-webkit-scrollbar-track{background:transparent}
+.divider{height:1px;background:var(--border);margin:14px 0}
+
+.ref-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:26px 0 12px;flex-wrap:wrap}
+.ref-head h2{font-size:12.5px;font-weight:600;margin:0}
+.ref-head .hint{font-size:11px;color:var(--dim2)}
+.ref-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(258px,1fr));gap:12px}
+.ref-card{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:13px 15px;
+  transition:border-color .15s ease,box-shadow .15s ease}
+.ref-card.on{border-color:var(--primary-line);box-shadow:0 0 0 3px rgba(37,99,235,.05)}
+.ref-name{font-size:12.5px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.ref-name span{font-size:10.5px;font-weight:400;color:var(--dim2)}
+.ref-name em{font-style:normal;font-size:10px;color:var(--primary);background:var(--primary-soft);
+  padding:1px 6px;border-radius:4px;font-weight:500}
+.ref-body>div{display:flex;justify-content:space-between;gap:10px;padding:5.5px 0;
+  border-top:1px solid var(--border);font-size:12px}
+.ref-body>div:first-child{border-top:0;padding-top:0}
+.ref-body .k{color:var(--dim2);white-space:nowrap;flex:0 0 auto}
+.ref-body .v{color:var(--text);text-align:right;font-variant-numeric:tabular-nums;line-height:1.5}
+.ref-note{font-size:11px;color:var(--dim);line-height:1.65;margin-top:9px;padding-top:9px;
+  border-top:1px dashed var(--border)}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round">
+        <path d="M3 7.5l9-4.2 9 4.2-9 4.2-9-4.2z"/>
+        <path d="M3 7.5v9.4l9 4.2 9-4.2V7.5"/>
+        <path d="M12 11.7v9.4"/>
+      </svg>
+    </span>
+    <div>
+      <h1>亚马逊箱规计算器</h1>
+      <p class="sub">内盒尺寸 → 外箱尺寸与毛重 · 按站点规则自动校验</p>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <div class="unit-switch">
+      <button data-unit="metric" class="on">cm / kg</button>
+      <button data-unit="imperial">in / lb</button>
+    </div>
+    <div class="tabs">
+      <button data-mode="reverse" class="on">给定数量 → 推荐箱型</button>
+      <button data-mode="forward">给定箱型 → 算装量</button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside>
+    <div class="panel">
+      <div class="panel-h"><h2>目标站点</h2><span class="hint">可多选对比</span></div>
+      <div class="panel-b"><div class="sites" id="sitePicker"></div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><h2 id="inListTitle">内盒 / 产品清单</h2><span class="hint" id="skuHint">尺寸填 cm，重量填 kg</span></div>
+      <div class="panel-b">
+        <div class="rows" id="skuList"></div>
+        <button class="add-row" id="addSku">+ 添加一个产品</button>
+      </div>
+    </div>
+
+    <div class="panel" id="cartonPanel">
+      <div class="panel-h"><h2>候选外箱（箱型库）</h2><span class="hint">填外尺寸</span></div>
+      <div class="panel-b">
+        <div class="rows" id="cartonList"></div>
+        <button class="add-row" id="addCarton">+ 添加一个箱型</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><h2>计算参数</h2></div>
+      <div class="panel-b">
+        <div class="param-grid">
+          <div class="field">
+            <label title="纸箱厂标注的纸板厚度，如三层 3mm、五层 5mm、七层 7~8mm">纸板厚度 <b class="u-fix">mm</b></label>
+            <input type="number" id="pBoardT" value="7.5" min="1" max="15" step="0.5">
+          </div>
+          <div class="field">
+            <label title="长宽方向因瓦楞压缩和成型公差，内尺寸需额外扣掉的量">长宽附加量 <b class="u-fix">mm</b></label>
+            <input type="number" id="pLw" value="5" min="0" max="20" step="0.5">
+          </div>
+          <div class="field">
+            <label title="重口箱顶部和底部各多出两层纸板，高度方向要额外扣掉这段">高度附加量 <b class="u-fix">mm</b></label>
+            <input type="number" id="pHx" value="10" min="0" max="50" step="1">
+          </div>
+          <div class="field">
+            <label>内盒间隙 <span class="u-len">cm</span></label>
+            <input type="number" id="pGap" value="0" min="0" step="0.1">
+          </div>
+          <div class="field">
+            <label>体积重除数</label>
+            <select id="pDiv">
+              <option value="6000" selected>空运 6000</option>
+              <option value="5000">快递 5000</option>
+              <option value="8000">专线 8000</option>
+              <option value="1000000">海运 CBM</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>每箱重量目标</label>
+            <select id="pGoal">
+              <option value="max">尽量装满（箱数最少）</option>
+              <option value="nolabel" selected>控制在贴标线以下</option>
+            </select>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <p class="section-t">托盘设置</p>
+        <div class="param-grid">
+          <div class="field">
+            <label>托盘自身高度 <span class="u-len">cm</span></label>
+            <input type="number" id="pPalletH" value="15" min="0" step="1">
+          </div>
+          <div class="field">
+            <label>堆码时可侧放</label>
+            <select id="pSide">
+              <option value="0" selected>不侧放（高度朝上）</option>
+              <option value="1">允许侧放（装更多）</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <section>
+    <div class="res-head">
+      <div class="res-title" id="resTitle">计算结果</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="btnExport">导出 CSV</button>
+      </div>
+    </div>
+    <div id="results"></div>
+    <div id="siteRef"></div>
+  </section>
+
+</div>
+</div>
+
+<script>
+"use strict";
+
+/* ============ 站点规则（依据 Seller Central 运输和路线安排要求 G200141510） ============ */
+const SITES = {
+  na: {
+    id:'na', label:'北美', sub:'美 / 加 / 墨',
+    dimMode:'side', maxSide:63.5,
+    maxWeight:22.7, labelAt:22.7, mechAt:45.4,
+    minDims:[15.2,10,2.5], minWeight:0.15,
+    pallet:{l:120,w:100,maxH:180,maxWeight:680,name:'40×48in 木托'},
+    note:() => `任一边 ≤ ${LU(63.5)}；单箱 ≤ ${WU(22.7)}（50 lb，以内无需贴标）；单件大件超 50 lb 贴 Team Lift（5 张），超 100 lb 贴 Mech Lift`
+  },
+  eu: {
+    id:'eu', label:'欧洲', sub:'德法意西荷等',
+    dimMode:'side', maxSide:63.5,
+    maxWeight:23, labelAt:15, mechAt:45,
+    minDims:[15.2,10,2.5], minWeight:0.15,
+    pallet:{l:120,w:80,maxH:180,maxWeight:500,name:'800×1200mm 欧标托'},
+    note:() => `任一边 ≤ ${LU(63.5)}；单箱 ≤ ${WU(23)}；超 ${WU(15)} 就要贴标；单件大件可放宽到 ${WU(30)}；箱体不得小于 ${LU(15.2)}×${LU(10)}×${LU(2.5)}`
+  },
+  uk: {
+    id:'uk', label:'英国', sub:'UK',
+    dimMode:'side', maxSide:63.5,
+    maxWeight:23, labelAt:15, mechAt:45,
+    minDims:[15.2,10,2.5], minWeight:0.15,
+    pallet:{l:120,w:100,maxH:180,maxWeight:1000,name:'1000×1200mm 木托'},
+    note:() => `与欧洲同规格；托盘用 ${LU(100,0)}×${LU(120,0)}，单托限重 ${WU(1000,0)}`
+  },
+  jp: {
+    id:'jp', label:'日本', sub:'JP',
+    dimMode:'combo', maxDims:[60,50,50], maxSum:200,
+    maxWeight:40, labelAt:15, mechAt:30,
+    minDims:[18.1,10,2.5], minWeight:0.15,
+    pallet:{l:110,w:110,maxH:110,maxWeight:1000,name:'1100×1100mm 托'},
+    note:() => `尺寸 ≤ ${LU(50,0)}×${LU(60,0)}×${LU(50,0)} 且三边和 ≤ ${LU(200,0)}；单箱 ≤ ${WU(40)}；${WU(15)}–${WU(30,0)} 贴重型包裹标；超 ${WU(40)} 无法接收`
+  },
+  au: {
+    id:'au', label:'澳洲', sub:'AU',
+    dimMode:'side', maxSide:63.5,
+    maxWeight:22.6, labelAt:22.6, mechAt:45,
+    minDims:[15.2,10,2.5], minWeight:0.15,
+    pallet:{l:120,w:100,maxH:180,maxWeight:500,name:'1200×1000mm 托'},
+    note:() => `任一边 ≤ ${LU(63.5)}；单箱 ≤ ${WU(22.6)}（各站最严）；超过需多人合搬标识，且仅限单件大件`
+  },
+  me: {
+    id:'me', label:'中东印新', sub:'UAE / 印度 / 新加坡',
+    dimMode:'side', maxSide:63.5,
+    maxWeight:23, labelAt:15, mechAt:45,
+    minDims:[15.2,10,2.5], minWeight:0.15,
+    pallet:{l:120,w:100,maxH:180,maxWeight:500,name:'1200×1000mm 托'},
+    note:() => `任一边 ≤ ${LU(63.5)}；单箱 ≤ ${WU(23)}；超 ${WU(15)} 贴重型包裹标`
+  }
+};
+
+/* ============ 状态 ============ */
+let mode = 'reverse';
+let picked = ['na','eu','jp'];
+let cartons = [
+  {name:'箱型 A', l:60, w:40, h:40},
+  {name:'箱型 B', l:50, w:35, h:30},
+  {name:'箱型 C', l:45, w:35, h:25},
+  {name:'箱型 D', l:40, w:30, h:25}
+];
+let skus = [
+  {name:'产品 1', l:20, w:15, h:8, weight:0.35, qty:500}
+];
+const cfg = { thickness:0.75, gsm:950, lwExtra:0.5, hExtra:1, gap:0, divisor:6000, goal:'nolabel', palletH:15, allowSide:0 };
+
+/* ============ 单位 ============ */
+let unit = 'metric';
+const IN_CM = 2.54, LB_KG = 0.45359237;
+const isM = () => unit === 'metric';
+const toIn = cm => isM() ? cm : cm / IN_CM;
+const toCm = v => isM() ? v : v * IN_CM;
+const toLb = kg => isM() ? kg : kg / LB_KG;
+const toKg = v => isM() ? v : v * LB_KG;
+const UL = () => isM() ? 'cm' : 'in';
+const UW = () => isM() ? 'kg' : 'lb';
+
+/* ============ 工具函数 ============ */
+const $ = s => document.querySelector(s);
+const r1 = n => Math.round(n*10)/10;
+const r2 = n => Math.round(n*100)/100;
+const fx = (n,d=1) => Number.isFinite(n) ? n.toFixed(d).replace(/\.0+$/,'') : '—';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 按当前单位输出数字 / 带单位 */
+const Ln = (v, d) => fx(toIn(v), d === undefined ? (isM() ? 1 : 2) : d);
+const Wn = (v, d) => fx(toLb(v), d === undefined ? 2 : d);
+const LU = (v, d) => Ln(v, d) + UL();
+const WU = (v, d) => Wn(v, d) + UW();
+
+/* 外尺寸 → 内尺寸：四壁各扣一片纸板，长宽再扣 lwExtra，高度扣 hx（重口箱上下各多两片） */
+function toInner(o, t, lw, hx){ return [o[0]-2*t-lw, o[1]-2*t-lw, o[2]-2*t-hx]; }
+/* 内尺寸 → 外尺寸 */
+function toOuter(i, t, lw, hx){ return [i[0]+2*t+lw, i[1]+2*t+lw, i[2]+2*t+hx]; }
+
+/* 纸板厚度(mm) → 克重(g/m²)，用于估算皮重；按常见三层/五层/七层分段插值 */
+function gsmFor(tmm){
+  if (tmm <= 3) return 480;
+  if (tmm <= 5) return 480 + (tmm-3) * (750-480) / 2;
+  if (tmm <= 7.5) return 750 + (tmm-5) * (950-750) / 2.5;
+  return Math.min(1150, 950 + (tmm-7.5) * 22);
+}
+
+/* 网格分隔线：格子够大就逐格画，过密时按固定步长采样（避免画成 4 格误导） */
+function gridSteps(n, span){
+  if (n <= 1) return [];
+  const cell = span / n;
+  if (cell >= 3) return Array.from({length: n-1}, (_, i) => (i+1)/n);
+  const k = Math.max(2, Math.round(3 / cell));
+  const out = [];
+  for (let i = k; i < n; i += k) out.push(i/n);
+  return out;
+}
+
+/* 估算外箱皮重：展开面积 × 克重 */
+function tare(outer, gsm){
+  const [L,W,H] = outer;
+  const m2 = 2*(L*W + L*H + W*H) / 10000;
+  return m2 * gsm / 1000;
+}
+
+/* 给定容器内尺寸，内盒单件，求最多装几件（6 朝向全试）
+   返回的 dims 按长≥宽≥高降序，layers/faces 与之一一对应 */
+const PERMS = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+function fitCount(item, cap, gap){
+  let best = {count:0};
+  for (const p of PERMS){
+    const l = item[p[0]], w = item[p[1]], h = item[p[2]];
+    const nx = Math.floor((cap[0]+gap)/(l+gap));
+    const ny = Math.floor((cap[1]+gap)/(w+gap));
+    const nz = Math.floor((cap[2]+gap)/(h+gap));
+    if (nx<1||ny<1||nz<1) continue;
+    const c = nx*ny*nz;
+    if (c > best.count){
+      const tri = [[cap[0],nx,l,0],[cap[1],ny,w,1],[cap[2],nz,h,2]].sort((A,B)=>B[0]-A[0]);
+      best = {
+        count: c,
+        dims: tri.map(t=>t[0]),
+        layers: tri.map(t=>t[1]),
+        faces: tri.map(t=>t[2]),
+        axes: tri.map(t=>t[3]),
+        orient: p
+      };
+    }
+  }
+  return best;
+}
+
+/* 两个方案谁更优：箱数少 > 总毛重小 > 能整除 > 利用率高 */
+function betterCand(a, b){
+  if (a.boxes !== b.boxes) return a.boxes < b.boxes;
+  const wa = a.boxes * a.gross, wb = b.boxes * b.gross;
+  if (Math.abs(wa - wb) > 0.02) return wa < wb;
+  if (a.exact !== b.exact) return a.exact;
+  return a.util > b.util + 1e-9;
+}
+
+/* 站点合规校验 */
+function checkSite(outer, gross, siteId){
+  const s = SITES[siteId];
+  const d = [...outer].sort((a,b)=>b-a);
+  const errs = [], labels = [];
+
+  if (s.dimMode === 'side'){
+    if (d[0] > s.maxSide + 1e-6)
+      errs.push(`最长边 ${LU(d[0])} 超过 ${LU(s.maxSide)} 上限`);
+  } else if (s.dimMode === 'combo'){
+    const m = s.maxDims;
+    if (d[0] > m[0] + 1e-6) errs.push(`最长边 ${LU(d[0])} 超过 ${LU(m[0])}`);
+    if (d[1] > m[1] + 1e-6) errs.push(`次长边 ${LU(d[1])} 超过 ${LU(m[1])}`);
+    if (d[2] > m[2] + 1e-6) errs.push(`最短边 ${LU(d[2])} 超过 ${LU(m[2])}`);
+    const sum = d[0]+d[1]+d[2];
+    if (sum > s.maxSum + 1e-6) errs.push(`三边和 ${LU(sum)} 超过 ${LU(s.maxSum)}`);
+  }
+
+  if (gross > s.maxWeight + 1e-6) errs.push(`毛重 ${fx(gross,2)}kg 超过 ${s.maxWeight}kg 上限`);
+
+  const md = [...s.minDims].sort((a,b)=>b-a);
+  if (d[0] < md[0]-1e-6 || d[1] < md[1]-1e-6 || d[2] < md[2]-1e-6)
+    errs.push(`箱体小于下限 ${s.minDims.join('×')}cm`);
+  if (gross < s.minWeight - 1e-9) errs.push(`毛重低于下限 ${s.minWeight}kg`);
+
+  if (gross >= s.labelAt - 1e-9) labels.push('重型包裹 / Team Lift 标签 5 张（顶部 + 四个侧面）');
+  if (gross >= s.mechAt - 1e-9) labels.push('机械搬运 / Mech Lift 标签 4 张（四面）');
+  if (siteId === 'jp' && gross > 30) labels.push('日本站：超过 30kg 需机械搬运标识，需提前预约入仓');
+
+  return { ok: errs.length===0, errs, labels, s };
+}
+
+/* 托盘堆码 */
+function palletPlan(outer, gross, siteId, palletH, allowSide){
+  const s = SITES[siteId];
+  const p = s.pallet;
+  const heights = allowSide ? [0,1,2] : [2];
+  let best = null;
+
+  for (const hi of heights){
+    const hs = [0,1,2].filter(x=>x!==hi);
+    const bl = outer[hs[0]], bw = outer[hs[1]], bh = outer[hi];
+    for (const swap of [false,true]){
+      const l = swap ? bw : bl, w = swap ? bl : bw;
+      const nl = Math.floor(p.l / l), nw = Math.floor(p.w / w);
+      if (nl<1||nw<1) continue;
+      const perLayer = nl*nw;
+      const usable = p.maxH - palletH;
+      const layers = Math.floor(usable / bh);
+      if (layers < 1) continue;
+      const total = perLayer*layers;
+      const totalH = palletH + layers*bh;
+      const totalW = total*gross;
+      if (totalW > p.maxWeight) continue;
+      if (!best || total > best.total) best = {perLayer, layers, total, totalH, totalW, nl, nw};
+    }
+  }
+  return best;
+}
+
+/* ============ 计算核心 ============ */
+function calcCartonForSku(sku, carton){
+  const t = cfg.thickness, gap = cfg.gap, lw = cfg.lwExtra, hx = cfg.hExtra;
+  const innerRaw = toInner([carton.l, carton.w, carton.h], t, lw, hx);
+  if (innerRaw.some(v=>v <= 0)) return {ok:false, reason:'箱体尺寸过小'};
+
+  const fit = fitCount([sku.l, sku.w, sku.h], innerRaw, gap);
+  if (fit.count < 1) return {ok:false, reason:'装不下一件'};
+
+  const outer = fit.dims.map((d,i) => d + 2*t + (fit.axes[i] === 2 ? hx : lw));
+  const gross = fit.count * sku.weight + tare(outer, cfg.gsm);
+  return {
+    ok:true, count:fit.count, outer, inner:fit.dims,
+    layers:fit.layers, faces:fit.faces,
+    gross, tare: tare(outer, cfg.gsm),
+    vol: fit.dims[0]*fit.dims[1]*fit.dims[2],
+    itemVol: fit.count * sku.l*sku.w*sku.h,
+    orient: fit.orient
+  };
+}
+
+/* 反推：以「箱子容量」为基准枚举 —— 装多少件就是多少件，容量与每箱件数永远一致 */
+function recommendForSku(sku, siteId){
+  const s = SITES[siteId];
+  const t = cfg.thickness, gap = cfg.gap, lw = cfg.lwExtra, hx = cfg.hExtra;
+  const item = [sku.l, sku.w, sku.h];
+  const qty = Math.max(1, Math.floor(sku.qty || 0));
+
+  let wLimit = s.maxWeight;
+  if (cfg.goal === 'nolabel') wLimit = Math.min(s.maxWeight, s.labelAt - 0.01);
+
+  const capDim = s.dimMode === 'side' ? s.maxSide : s.maxDims[0];
+  if (Math.max(sku.l, sku.w, sku.h) > capDim + 1e-9) return null;
+
+  const capMax = wLimit / Math.max(sku.weight, 1e-6);
+  let best = null;
+  const seen = new Set();
+
+  for (const p of PERMS){
+    const l = item[p[0]], w = item[p[1]], h = item[p[2]];
+    const aMax = Math.floor((capDim + gap) / (l + gap));
+    const bMax = Math.floor((capDim + gap) / (w + gap));
+    const cMax = Math.floor((capDim + gap) / (h + gap));
+    if (aMax < 1 || bMax < 1 || cMax < 1) continue;
+
+    for (let a = 1; a <= aMax; a++){
+      for (let b = 1; b <= bMax; b++){
+        for (let c = 1; c <= cMax; c++){
+          const cap = a*b*c;
+          if (cap > capMax) break;                 // c 再增只会更重，直接跳出
+
+          const raw = [a*l+(a-1)*gap, b*w+(b-1)*gap, c*h+(c-1)*gap];
+          const ord = [0,1,2].sort((i,j)=>raw[j]-raw[i]);
+          const dims = ord.map(i=>raw[i]);
+          const key = dims.map(v=>Math.round(v*100)).join(',');
+          if (seen.has(key)) continue;
+          seen.add(key);
+
+          // dims 已按长≥宽≥高降序，i=2 即箱子高度方向，附加量只加在这一边
+          // dims 已按长≥宽≥高降序，i=2 是高度方向（扣 hx），其余两边扣 lw
+          const outer = dims.map((d,i) => d + 2*t + (i === 2 ? hx : lw));
+          const gross = cap * sku.weight + tare(outer, cfg.gsm);
+          if (gross > wLimit + 1e-6) continue;
+          if (!checkSite(outer, gross, siteId).ok) continue;
+
+          const boxes = Math.ceil(qty / cap);
+          const util = (cap * sku.l*sku.w*sku.h) / (dims[0]*dims[1]*dims[2]);
+          const cand = {
+            n: cap, outer, inner: dims,
+            layers: ord.map(i=>[a,b,c][i]),
+            faces: ord.map(i=>[l,w,h][i]),
+            gross, boxes, util, tare: tare(outer, cfg.gsm),
+            exact: qty % cap === 0,
+            lastBox: qty % cap || cap
+          };
+          if (!best || betterCand(cand, best)) best = cand;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/* ============ 渲染：输入区 ============ */
+function renderSites(){
+  $('#sitePicker').innerHTML = Object.values(SITES).map(s =>
+    `<button class="site-chip ${picked.includes(s.id)?'on':''}" data-site="${s.id}">${s.label}<small>${esc(s.sub)}</small></button>`
+  ).join('');
+}
+
+function renderSkus(){
+  const st = isM() ? '0.1' : '0.01';
+  $('#skuList').innerHTML = skus.map((s,i)=>`
+    <div class="row-card">
+      <div class="row-head">
+        <input data-idx="${i}" data-field="name" value="${esc(s.name)}" placeholder="产品名称 / SKU">
+        <button class="del" data-del-sku="${i}" title="删除">×</button>
+      </div>
+      <div class="grid3" style="margin-bottom:6px">
+        <div class="field"><label>长 ${UL()}</label><input type="number" step="${st}" data-idx="${i}" data-field="l" data-num="1" data-kind="len" value="${Ln(s.l)}"></div>
+        <div class="field"><label>宽 ${UL()}</label><input type="number" step="${st}" data-idx="${i}" data-field="w" data-num="1" data-kind="len" value="${Ln(s.w)}"></div>
+        <div class="field"><label>高 ${UL()}</label><input type="number" step="${st}" data-idx="${i}" data-field="h" data-num="1" data-kind="len" value="${Ln(s.h)}"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>单件重 ${UW()}</label><input type="number" step="0.01" data-idx="${i}" data-field="weight" data-num="1" data-kind="wt" value="${Wn(s.weight)}"></div>
+        <div class="field"><label>总数量 件</label><input type="number" step="1" data-idx="${i}" data-field="qty" data-num="1" value="${s.qty}"></div>
+      </div>
+    </div>`).join('');
+}
+
+function renderCartons(){
+  const st = isM() ? '0.5' : '0.25';
+  $('#cartonList').innerHTML = cartons.map((c,i)=>`
+    <div class="row-card">
+      <div class="row-head">
+        <input data-cidx="${i}" data-cfield="name" value="${esc(c.name)}" placeholder="箱型名称">
+        <button class="del" data-del-carton="${i}" title="删除">×</button>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>长 ${UL()}</label><input type="number" step="${st}" data-cidx="${i}" data-cfield="l" data-num="1" data-kind="len" value="${Ln(c.l)}"></div>
+        <div class="field"><label>宽 ${UL()}</label><input type="number" step="${st}" data-cidx="${i}" data-cfield="w" data-num="1" data-kind="len" value="${Ln(c.w)}"></div>
+        <div class="field"><label>高 ${UL()}</label><input type="number" step="${st}" data-cidx="${i}" data-cfield="h" data-num="1" data-kind="len" value="${Ln(c.h)}"></div>
+      </div>
+    </div>`).join('');
+}
+
+/* ============ 渲染：结果 ============ */
+function siteBadges(outer, gross){
+  return picked.map(id=>{
+    const c = checkSite(outer, gross, id);
+    let cls, txt, tip;
+    if (!c.ok){ cls='b-bad'; txt='超限'; tip=c.errs.join('；'); }
+    else if (c.labels.length){ cls='b-warn'; txt='需贴标'; tip=c.labels.join('；'); }
+    else { cls='b-ok'; txt='合规'; tip='符合该站点包装要求'; }
+    return `<span class="badge ${cls}" title="${esc(tip)}">${SITES[id].label} ${txt}</span>`;
+  }).join(' ');
+}
+
+function renderResults(){
+  const box = $('#results');
+
+  if (!skus.length){ box.innerHTML = `<div class="empty">先在上面添加产品</div>`; return; }
+  if (!picked.length){ box.innerHTML = `<div class="empty">请至少选择一个目标站点</div>`; return; }
+
+  if (mode === 'forward') renderForward();
+  else renderReverse();
+}
+
+/* 单个站点逐条校验的文字说明 */
+function detailLine(outer, gross, siteId){
+  const s = SITES[siteId];
+  const c = checkSite(outer, gross, siteId);
+  const d = [...outer].sort((a,b)=>b-a);
+  const parts = [];
+  if (s.dimMode === 'side'){
+    parts.push(`最长边 ${LU(d[0])} ${d[0]<=s.maxSide?'≤':'＞'} ${LU(s.maxSide)}`);
+  } else {
+    parts.push(`最长边 ${LU(d[0])} ${d[0]<=s.maxDims[0]?'≤':'＞'} ${LU(s.maxDims[0])}`);
+    parts.push(`次长边 ${LU(d[1])} ${d[1]<=s.maxDims[1]?'≤':'＞'} ${LU(s.maxDims[1])}`);
+    parts.push(`三边和 ${LU(d[0]+d[1]+d[2])} ${d[0]+d[1]+d[2]<=s.maxSum?'≤':'＞'} ${LU(s.maxSum)}`);
+  }
+  parts.push(`毛重 ${WU(gross)} ${gross<=s.maxWeight?'≤':'＞'} ${WU(s.maxWeight)}`);
+  if (c.labels.length) parts.push('需贴：' + c.labels.join('、'));
+  if (!c.ok) parts.push('原因：' + c.errs.join('；'));
+  return parts.join(' · ');
+}
+
+/* 装箱三视图示意：俯视 / 正视 / 侧视 */
+function packingDiagram(inner, layers, faces, actual){
+  if (!layers || !faces || !inner) return '';
+  const views = [
+    {t:'俯视', sub:'长×宽', a:0, b:1, c:layers[0], r:layers[1]},
+    {t:'正视', sub:'长×高', a:0, b:2, c:layers[0], r:layers[2]},
+    {t:'侧视', sub:'宽×高', a:1, b:2, c:layers[1], r:layers[2]}
+  ];
+  const S = 116, PAD = 10, avail = S - PAD*2;
+
+  const gridAt = n => gridSteps(n, avail);
+
+  const svgs = views.map(v=>{
+    const w = inner[v.a], h = inner[v.b];
+    const s = Math.min(avail/w, avail/h);
+    const rw = w*s, rh = h*s;
+    const x0 = (S - rw)/2, y0 = (S - rh)/2;
+    let g = '';
+    for (const f of gridAt(v.c))
+      g += `<line x1="${(x0+rw*f).toFixed(1)}" y1="${y0.toFixed(1)}" x2="${(x0+rw*f).toFixed(1)}" y2="${(y0+rh).toFixed(1)}" stroke="var(--primary)" stroke-width="0.9" opacity="0.5"/>`;
+    for (const f of gridAt(v.r))
+      g += `<line x1="${x0.toFixed(1)}" y1="${(y0+rh*f).toFixed(1)}" x2="${(x0+rw).toFixed(1)}" y2="${(y0+rh*f).toFixed(1)}" stroke="var(--primary)" stroke-width="0.9" opacity="0.5"/>`;
+    return `<div class="dg">
+      <svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}" role="img">
+        <rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}"
+          fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.3" rx="1.5"/>
+        ${g}
+      </svg>
+      <div class="dg-cap">${v.t} ${v.c}×${v.r}</div>
+      <div class="dg-cap" style="color:var(--dim2);margin-top:0">${v.sub}</div>
+    </div>`;
+  }).join('');
+
+  const cap = layers[0]*layers[1]*layers[2];
+  const filled = Math.min(cap, actual === undefined ? cap : actual);
+  let note;
+  if (filled >= cap){
+    note = `水平方向（长×宽）铺 <b>${layers[0]}×${layers[1]}</b> 个位置，竖直方向堆 <b>${layers[2]}</b> 层；
+      每层 <b>${layers[0]*layers[1]}</b> 件，合计 <b>${cap}</b> 件。`;
+  } else {
+    note = `箱内共 <b>${layers[0]}×${layers[1]}×${layers[2]} = ${cap}</b> 个位置，
+      本箱实装 <b>${filled}</b> 件，剩余 <b>${cap - filled}</b> 个空位（末箱可留空，或用填充物补齐）。`;
+  }
+  note += ` 内盒以 <b>${LU(faces[0])}×${LU(faces[1])}</b> 的面水平放置，竖直方向占 <b>${LU(faces[2])}</b>。`;
+
+  return `<div class="diagram">${svgs}${isoView(inner, layers)}<div class="dg-note">${note}</div></div>`;
+}
+
+/* 等轴测立体视图：把内盒堆叠画成一个有体积感的箱子 */
+function isoView(inner, layers, size = 116){
+  const [X, Y, Z] = inner;
+  const C = 0.8660254, S = 0.5;
+  const P = (x, y, z) => [(x - y) * C, (x + y) * S - z];   // 3D → 等轴测平面
+
+  const corners = [];
+  for (const x of [0, X]) for (const y of [0, Y]) for (const z of [0, Z]) corners.push(P(x, y, z));
+  const px = corners.map(p => p[0]), py = corners.map(p => p[1]);
+  const minX = Math.min(...px), maxX = Math.max(...px);
+  const minY = Math.min(...py), maxY = Math.max(...py);
+  const gw = maxX - minX, gh = maxY - minY;
+
+  const pad = 12;
+  const k = Math.min((size - 2*pad) / gw, (size - 2*pad) / gh);
+  const ox = (size - gw*k) / 2 - minX*k;
+  const oy = (size - gh*k) / 2 - minY*k;
+  const T = (x, y, z) => {
+    const p = P(x, y, z);
+    return [p[0]*k + ox, p[1]*k + oy];
+  };
+  const pts = arr => arr.map(p => T(...p).map(v => v.toFixed(1)).join(',')).join(' ');
+
+  const g = n => gridSteps(n, size - 26);
+  let grid = '';
+  const seg = (a, b, op) => {
+    const A = T(...a), B = T(...b);
+    grid += `<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="var(--primary)" stroke-width="0.7" opacity="${op}"/>`;
+  };
+  for (const f of g(layers[0])) seg([X*f, 0, Z], [X*f, Y, Z], 0.42);   // 顶面·沿长向分隔
+  for (const f of g(layers[1])) seg([0, Y*f, Z], [X, Y*f, Z], 0.42);   // 顶面·沿宽向分隔
+  for (const f of g(layers[0])) seg([X*f, Y, 0], [X*f, Y, Z], 0.34);   // 左前壁·竖线（长向）
+  for (const f of g(layers[1])) seg([X, Y*f, 0], [X, Y*f, Z], 0.30);   // 右前壁·竖线（宽向）
+  for (const f of g(layers[2])) seg([0, Y, Z*f], [X, Y, Z*f], 0.30);   // 左前壁·层线
+  for (const f of g(layers[2])) seg([X, 0, Z*f], [X, Y, Z*f], 0.26);   // 右前壁·层线
+
+  return `<div class="dg">
+    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img">
+      <polygon points="${pts([[0,0,Z],[X,0,Z],[X,Y,Z],[0,Y,Z]])}" fill="var(--primary)" fill-opacity="0.07" stroke="var(--primary)" stroke-width="1.3" stroke-linejoin="round"/>
+      <polygon points="${pts([[0,Y,0],[X,Y,0],[X,Y,Z],[0,Y,Z]])}" fill="var(--primary)" fill-opacity="0.19" stroke="var(--primary)" stroke-width="1.3" stroke-linejoin="round"/>
+      <polygon points="${pts([[X,0,0],[X,Y,0],[X,Y,Z],[X,0,Z]])}" fill="var(--primary)" fill-opacity="0.33" stroke="var(--primary)" stroke-width="1.3" stroke-linejoin="round"/>
+      ${grid}
+    </svg>
+    <div class="dg-cap">立体</div>
+    <div class="dg-cap" style="color:var(--dim2);margin-top:0">${layers[0]}×${layers[1]}×${layers[2]}</div>
+  </div>`;
+}
+
+/* 各站点箱规速查 */
+function renderSiteRef(){
+  const cards = Object.values(SITES).map(s=>{
+    const on = picked.includes(s.id);
+    const dimTxt = s.dimMode === 'side'
+      ? `任一边 ≤ ${LU(s.maxSide)}`
+      : `≤ ${Ln(s.maxDims[1],0)}×${Ln(s.maxDims[0],0)}×${Ln(s.maxDims[2],0)}${UL()} 且三边和 ≤ ${LU(s.maxSum,0)}`;
+    const rows = [
+      ['尺寸上限', dimTxt],
+      ['尺寸下限', `${s.minDims.map(v=>Ln(v)).join('×')} ${UL()}`],
+      ['单箱重量', `≤ ${WU(s.maxWeight)}`],
+      ['重量下限', `${WU(s.minWeight)}`],
+      ['贴标起点', `> ${WU(s.labelAt)}`],
+      ['机械搬运', `≥ ${WU(s.mechAt)}`],
+      ['托盘规格', `${Ln(s.pallet.l,0)}×${Ln(s.pallet.w,0)}${UL()} · 含托高 ≤${Ln(s.pallet.maxH,0)}${UL()} · 限重 ${Wn(s.pallet.maxWeight,0)}${UW()}`]
+    ];
+    return `<div class="ref-card ${on?'on':''}">
+      <div class="ref-name">${s.label}<span>${esc(s.sub)}</span>${on?'<em>已选</em>':''}</div>
+      <div class="ref-body">${rows.map(([k,v])=>`<div><span class="k">${k}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
+      <div class="ref-note">${esc(s.note())}</div>
+    </div>`;
+  }).join('');
+
+  $('#siteRef').innerHTML = `
+    <div class="ref-head">
+      <h2>各站点箱规要求</h2>
+      <span class="hint">依据 Seller Central「运输和路线安排要求」G200141510</span>
+    </div>
+    <div class="ref-grid">${cards}</div>`;
+}
+
+function renderForward(){
+  const box = $('#results');
+  const validSkus = skus.filter(s => s.l>0 && s.w>0 && s.h>0 && s.weight>=0);
+  if (!validSkus.length){ box.innerHTML = `<div class="empty">请填写完整的内盒尺寸</div>`; return; }
+  if (!cartons.length){ box.innerHTML = `<div class="empty">请添加至少一个候选箱型</div>`; return; }
+
+  let html = `<div class="warn-strip">箱型库里的尺寸按<b>外尺寸</b>填写（纸箱厂报价尺寸）。工具会自动扣除两倍纸板厚度得到内尺寸，再计算装入数量与毛重。</div>`;
+
+  for (const sku of skus){
+    if (!(sku.l>0 && sku.w>0 && sku.h>0)) continue;
+    const results = cartons.map((c,idx) => ({carton:c, r:calcCartonForSku(sku, c), idx}));
+
+    const feasible = results.filter(x => x.r.ok && picked.every(id => checkSite(x.r.outer, x.r.gross, id).ok));
+    let bestIdx = -1;
+    if (feasible.length){
+      feasible.sort((a,b)=> b.r.count - a.r.count || b.r.vol - a.r.vol);
+      bestIdx = feasible[0].idx;
+    }
+
+    html += `<div class="sku-card">
+      <div class="sku-card-h">
+        <span class="sku-name">${esc(sku.name || '未命名')}</span>
+        <span class="sku-meta">内盒 ${Ln(sku.l)}×${Ln(sku.w)}×${Ln(sku.h)} ${UL()} · 单件 ${Wn(sku.weight)} ${UW()} · 共 ${sku.qty||0} 件</span>
+      </div>
+      <div class="sku-card-b">
+        <div class="scroll-x"><table>
+          <thead><tr>
+            <th>候选箱型</th><th class="num">外尺寸 ${UL()}</th><th class="num">内尺寸 ${UL()}</th>
+            <th class="num">每箱件数</th><th class="num">毛重 ${UW()}</th><th class="num">皮重 ${UW()}</th>
+            <th class="num">体积利用</th><th>站点校验</th>
+          </tr></thead><tbody>`;
+
+    for (const {carton, r, idx} of results){
+      if (!r.ok){
+        html += `<tr><td>${esc(carton.name)}</td><td class="num" colspan="6" style="text-align:left;color:var(--dim2)">${esc(r.reason)}</td><td></td></tr>`;
+        continue;
+      }
+      const isBest = idx === bestIdx;
+      html += `<tr class="${isBest?'best-row':''}">
+        <td>${esc(carton.name)}${isBest?' <span class="badge b-primary">推荐</span>':''}</td>
+        <td class="num">${Ln(r.outer[0])}×${Ln(r.outer[1])}×${Ln(r.outer[2])}</td>
+        <td class="num">${Ln(r.inner[0])}×${Ln(r.inner[1])}×${Ln(r.inner[2])}</td>
+        <td class="num"><b>${r.count}</b></td>
+        <td class="num">${Wn(r.gross)}</td>
+        <td class="num">${Wn(r.tare)}</td>
+        <td class="num">${fx(r.itemVol/r.vol*100,0)}%</td>
+        <td>${siteBadges(r.outer, r.gross)}</td>
+      </tr>`;
+    }
+    html += `</tbody></table></div>`;
+
+    if (bestIdx >= 0){
+      const b = results[bestIdx].r;
+      const need = Math.ceil((sku.qty||0) / b.count);
+      const lastN = (sku.qty||0) % b.count;
+      const vw = b.outer[0]*b.outer[1]*b.outer[2] / cfg.divisor;
+      const cw = Math.max(b.gross, vw);
+      html += `<div class="rec">
+        <div class="rec-top">
+          <div>
+            <div style="font-size:11.5px;color:var(--dim);margin-bottom:2px">最合适箱型 · ${esc(cartons[bestIdx].name)}</div>
+            <div class="rec-dim">${Ln(b.outer[0])} × ${Ln(b.outer[1])} × ${Ln(b.outer[2])}<span>${UL()} 外尺寸</span></div>
+          </div>
+          <span class="badge b-primary">共 ${need} 箱${lastN?`（末箱 ${lastN} 件）`:'（满箱）'}</span>
+        </div>
+        <div class="tagline">
+          <span class="tag">每箱 <b>${b.count}</b> 件</span>
+          <span class="tag">毛重 <b>${Wn(b.gross)}</b> ${UW()}</span>
+          <span class="tag">体积重 <b>${Wn(vw)}</b> ${UW()}</span>
+          <span class="tag">计费重 <b>${Wn(cw)}</b> ${UW()}</span>
+          <span class="tag">${vw>b.gross?'抛货（按体积计费）':'重货（按实重计费）'}</span>
+        </div>
+        ${packingDiagram(b.inner, b.layers, b.faces, b.count)}
+      </div>`;
+    }
+
+    const detailTarget = bestIdx >= 0 ? results[bestIdx].r
+      : (results.filter(x=>x.r.ok).sort((a,b)=>b.r.count-a.r.count)[0]||{}).r;
+    if (detailTarget){
+      html += `<div class="divider"></div>
+        <p class="section-t">合规明细${bestIdx<0?' · 参考装量最多的箱型':''}</p>
+        <div class="scroll-x"><table>
+          <thead><tr><th style="width:120px">站点</th><th>逐条校验</th></tr></thead><tbody>`;
+      picked.forEach(id=>{
+        const c = checkSite(detailTarget.outer, detailTarget.gross, id);
+        html += `<tr>
+          <td>${SITES[id].label}</td>
+          <td><span class="badge ${c.ok?'b-ok':'b-bad'}">${c.ok?'通过':'不通过'}</span>
+            <span style="color:var(--dim);font-size:11.5px;margin-left:4px">${esc(detailLine(detailTarget.outer, detailTarget.gross, id))}</span></td>
+        </tr>`;
+      });
+      html += `</tbody></table></div>`;
+    }
+
+    const lbls = new Set();
+    results.filter(x=>x.r.ok).forEach(x=>{
+      picked.forEach(id=>{
+        const c = checkSite(x.r.outer, x.r.gross, id);
+        if (c.ok) c.labels.forEach(l=>lbls.add(l));
+      });
+    });
+    if (lbls.size){
+      html += `<div class="label-box"><div class="lt">需要贴的标签</div><ul>${[...lbls].map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`;
+    }
+
+    html += `</div></div>`;
+  }
+  $('#results').innerHTML = html;
+}
+
+function renderReverse(){
+  const goalTxt = cfg.goal === 'nolabel'
+    ? '当前策略：<b>控制在贴标线以下</b>，每箱毛重不超过所选站点的贴标起点'
+    : '当前策略：<b>尽量装满</b>，按箱数最少优先';
+  let html = `<div class="warn-strip">以「箱子实际能装下的件数」为基准枚举，每箱件数与三视图里的格数始终一致。${goalTxt}。方案按 箱数最少 → 总毛重最小 排序，最后一箱允许装不满。</div>`;
+
+  for (const sku of skus){
+    if (!(sku.l>0 && sku.w>0 && sku.h>0) || !(sku.weight>0)){
+      continue;
+    }
+    const rows = picked.map(id => ({id, rec: recommendForSku(sku, id)}));
+
+    html += `<div class="sku-card">
+      <div class="sku-card-h">
+        <span class="sku-name">${esc(sku.name || '未命名')}</span>
+        <span class="sku-meta">内盒 ${Ln(sku.l)}×${Ln(sku.w)}×${Ln(sku.h)} ${UL()} · 单件 ${Wn(sku.weight)} ${UW()} · 共 ${sku.qty||0} 件</span>
+      </div>
+      <div class="sku-card-b">`;
+
+    const first = rows.find(r=>r.rec);
+    if (!first){
+      html += `<div class="empty" style="padding:24px">所有站点都无法给出合规方案：内盒本身可能已超过尺寸或重量上限，或箱体低于最小值。</div></div></div>`;
+      continue;
+    }
+
+    const r0 = first.rec;
+    html += `<div class="rec">
+      <div class="rec-top">
+        <div>
+          <div style="font-size:11.5px;color:var(--dim);margin-bottom:2px">推荐外箱（${SITES[first.id].label}站规则）</div>
+          <div class="rec-dim">${Ln(r0.outer[0])} × ${Ln(r0.outer[1])} × ${Ln(r0.outer[2])}<span>${UL()} 外尺寸</span></div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:11.5px;color:var(--dim);margin-bottom:2px">内尺寸</div>
+          <div style="font-family:var(--mono);font-size:13px">${Ln(r0.inner[0])}×${Ln(r0.inner[1])}×${Ln(r0.inner[2])} ${UL()}</div>
+        </div>
+      </div>
+      <div class="tagline">
+        <span class="tag">每箱 <b>${r0.n}</b> 件</span>
+        <span class="tag">共 <b>${r0.boxes}</b> 箱${r0.exact?'（满箱）':`（末箱 ${r0.lastBox} 件）`}</span>
+        <span class="tag">毛重 <b>${Wn(r0.gross)}</b> ${UW()}</span>
+        <span class="tag">皮重 <b>${Wn(r0.tare)}</b> ${UW()}</span>
+        <span class="tag">体积利用 <b>${fx(r0.util*100,0)}%</b></span>
+      </div>
+      ${packingDiagram(r0.inner, r0.layers, r0.faces, r0.n)}
+    </div>`;
+
+    html += `<div class="scroll-x"><table>
+      <thead><tr>
+        <th>站点</th><th class="num">外尺寸 ${UL()}</th><th class="num">每箱件数</th>
+        <th class="num">箱数</th><th class="num">毛重 ${UW()}</th><th class="num">体积重 ${UW()}</th>
+        <th class="num">计费重 ${UW()}</th><th>状态</th>
+      </tr></thead><tbody>`;
+
+    for (const {id, rec} of rows){
+      const s = SITES[id];
+      if (!rec){
+        html += `<tr><td>${s.label}</td><td colspan="6" style="color:var(--dim2)">无合规方案</td>
+          <td><span class="badge b-bad">超限</span></td></tr>`;
+        continue;
+      }
+      const vw = rec.outer[0]*rec.outer[1]*rec.outer[2] / cfg.divisor;
+      const cw = Math.max(rec.gross, vw);
+      const chk = checkSite(rec.outer, rec.gross, id);
+      html += `<tr class="${id===first.id?'best-row':''}">
+        <td>${s.label}${id===first.id?' <span class="badge b-primary">推荐</span>':''}</td>
+        <td class="num">${Ln(rec.outer[0])}×${Ln(rec.outer[1])}×${Ln(rec.outer[2])}</td>
+        <td class="num"><b>${rec.n}</b></td>
+        <td class="num">${rec.boxes}</td>
+        <td class="num">${Wn(rec.gross)}</td>
+        <td class="num">${Wn(vw)}</td>
+        <td class="num">${Wn(cw)}</td>
+        <td>${chk.labels.length?`<span class="badge b-warn">需贴标</span>`:`<span class="badge b-ok">合规</span>`}</td>
+      </tr>`;
+    }
+    html += `</tbody></table></div>`;
+
+    // 托盘
+    const pRow = rows.find(r=>r.rec);
+    if (pRow){
+      const pp = palletPlan(pRow.rec.outer, pRow.rec.gross, pRow.id, cfg.palletH, cfg.allowSide);
+      const s = SITES[pRow.id];
+      html += `<div class="divider"></div><p class="section-t">托盘堆码（${s.label} · ${s.pallet.name}）</p>`;
+      if (pp){
+        html += `<div class="tagline">
+          <span class="tag">每层 <b>${pp.perLayer}</b> 箱（${pp.nl}×${pp.nw}）</span>
+          <span class="tag">堆 <b>${pp.layers}</b> 层</span>
+          <span class="tag">每托 <b>${pp.total}</b> 箱</span>
+          <span class="tag">总高 <b>${Ln(pp.totalH,0)}</b> ${UL()}</span>
+          <span class="tag">总重 <b>${Wn(pp.totalW,1)}</b> ${UW()}</span>
+          <span class="tag">需 <b>${Math.ceil(pRow.rec.boxes/pp.total)}</b> 托</span>
+        </div>`;
+        const tips = [];
+        if (pp.perLayer === 1)
+          tips.push('该箱型底面偏大，托盘每层只能码 1 箱，托盘利用率低，建议换用更小的箱型');
+        if (pp.totalH > s.pallet.maxH - 8)
+          tips.push(`堆码高度 ${Ln(pp.totalH,0)}${UL()} 已接近 ${Ln(s.pallet.maxH,0)}${UL()} 上限，实测需留出缠膜余量`);
+        if (tips.length) html += `<div class="note" style="color:var(--warn);border-top-color:var(--warn-line)">${tips.join('；')}。</div>`;
+      } else {
+        html += `<div class="note" style="color:var(--bad)">按当前箱型无法合规码放（超出托盘高度或限重）。</div>`;
+      }
+    }
+
+    const lbls = new Set();
+    rows.forEach(r=>{ if(r.rec) checkSite(r.rec.outer, r.rec.gross, r.id).labels.forEach(l=>lbls.add(l)); });
+    if (lbls.size){
+      html += `<div class="label-box"><div class="lt">需要贴的标签</div><ul>${[...lbls].map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`;
+    }
+
+    html += `</div></div>`;
+  }
+
+  $('#results').innerHTML = html;
+}
+
+/* ============ 导出 CSV ============ */
+function exportCsv(){
+  const rows = [];
+  rows.push(['亚马逊箱规计算结果']);
+  rows.push(['导出时间', new Date().toLocaleString('zh-CN')]);
+  rows.push(['目标站点', picked.map(id=>SITES[id].label).join(' / ')]);
+  rows.push([]);
+
+  if (mode === 'reverse'){
+    rows.push(['产品',`内盒尺寸${UL()}`,`单件重${UW()}`,'总数量','站点',`推荐外箱${UL()}`,'每箱件数','箱数',`毛重${UW()}`,`体积重${UW()}`,`计费重${UW()}`,'状态']);
+    for (const sku of skus){
+      if (!(sku.l>0&&sku.w>0&&sku.h>0&&sku.weight>0)) continue;
+      for (const id of picked){
+        const rec = recommendForSku(sku, id);
+        const dim = `${Ln(sku.l)}×${Ln(sku.w)}×${Ln(sku.h)}`;
+        if (!rec){ rows.push([sku.name, dim, Wn(sku.weight), sku.qty, SITES[id].label, '无合规方案','','','','','','超限']); continue; }
+        const vw = rec.outer[0]*rec.outer[1]*rec.outer[2]/cfg.divisor;
+        const cw = Math.max(rec.gross, vw);
+        const chk = checkSite(rec.outer, rec.gross, id);
+        rows.push([sku.name, dim, Wn(sku.weight), sku.qty, SITES[id].label,
+          `${Ln(rec.outer[0])}×${Ln(rec.outer[1])}×${Ln(rec.outer[2])}`,
+          rec.n, rec.boxes, Wn(rec.gross), Wn(vw), Wn(cw),
+          chk.ok ? (chk.labels.length?'合规(需贴标)':'合规') : '超限']);
+      }
+    }
+  } else {
+    rows.push(['产品',`内盒尺寸${UL()}`,`单件重${UW()}`,'总数量','箱型',`外箱${UL()}`,'每箱件数',`毛重${UW()}`,`皮重${UW()}`,'体积利用','站点合规情况','建议箱数']);
+    for (const sku of skus){
+      if (!(sku.l>0&&sku.w>0&&sku.h>0)) continue;
+      for (const c of cartons){
+        const r = calcCartonForSku(sku, c);
+        if (!r.ok){ rows.push([sku.name, `${Ln(sku.l)}×${Ln(sku.w)}×${Ln(sku.h)}`, Wn(sku.weight), sku.qty, c.name, `${Ln(c.l)}×${Ln(c.w)}×${Ln(c.h)}`, r.reason,'','','','','']); continue; }
+        const st = picked.map(id=>{
+          const chk = checkSite(r.outer, r.gross, id);
+          return `${SITES[id].label}:${chk.ok?'合规':'超限'}`;
+        }).join(' | ');
+        rows.push([sku.name, `${Ln(sku.l)}×${Ln(sku.w)}×${Ln(sku.h)}`, Wn(sku.weight), sku.qty, c.name,
+          `${Ln(r.outer[0])}×${Ln(r.outer[1])}×${Ln(r.outer[2])}`, r.count, Wn(r.gross), Wn(r.tare),
+          fx(r.itemVol/r.vol*100,0)+'%', st, Math.ceil((sku.qty||0)/r.count)]);
+      }
+    }
+  }
+
+  const csv = rows.map(r => r.map(c => {
+    const s = String(c ?? '');
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s;
+  }).join(',')).join('\r\n');
+
+  const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `亚马逊箱规_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/* ============ 事件绑定 ============ */
+$('#sitePicker').addEventListener('click', e=>{
+  const b = e.target.closest('[data-site]');
+  if (!b) return;
+  const id = b.dataset.site;
+  if (picked.includes(id)) picked = picked.filter(x=>x!==id);
+  else picked.push(id);
+  renderSites(); renderSiteRef(); renderResults();
+});
+
+function setMode(m){
+  mode = m;
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on', x.dataset.mode===m));
+  $('#cartonPanel').style.display = m === 'forward' ? '' : 'none';
+  $('#resTitle').textContent = m === 'forward' ? '各箱型装量与合规校验' : '推荐外箱尺寸与重量';
+  renderResults();
+}
+
+document.querySelectorAll('.tabs button').forEach(b=>{
+  b.addEventListener('click', ()=> setMode(b.dataset.mode));
+});
+
+$('#skuList').addEventListener('input', e=>{
+  const el = e.target;
+  if (el.dataset.idx === undefined) return;
+  const i = +el.dataset.idx;
+  if (!el.dataset.num){ skus[i][el.dataset.field] = el.value; renderResults(); return; }
+  const raw = parseFloat(el.value) || 0;
+  const k = el.dataset.kind;
+  skus[i][el.dataset.field] = k === 'len' ? toCm(raw) : k === 'wt' ? toKg(raw) : raw;
+  renderResults();
+});
+$('#skuList').addEventListener('click', e=>{
+  const b = e.target.closest('[data-del-sku]');
+  if (!b) return;
+  skus.splice(+b.dataset.delSku, 1);
+  renderSkus(); renderResults();
+});
+$('#addSku').addEventListener('click', ()=>{
+  skus.push({name:`产品 ${skus.length+1}`, l:20, w:15, h:8, weight:0.35, qty:100});
+  renderSkus(); renderResults();
+});
+
+$('#cartonList').addEventListener('input', e=>{
+  const el = e.target;
+  if (el.dataset.cidx === undefined) return;
+  const i = +el.dataset.cidx;
+  if (!el.dataset.num){ cartons[i][el.dataset.cfield] = el.value; renderResults(); return; }
+  const raw = parseFloat(el.value) || 0;
+  cartons[i][el.dataset.cfield] = el.dataset.kind === 'len' ? toCm(raw) : raw;
+  renderResults();
+});
+$('#cartonList').addEventListener('click', e=>{
+  const b = e.target.closest('[data-del-carton]');
+  if (!b) return;
+  cartons.splice(+b.dataset.delCarton, 1);
+  renderCartons(); renderResults();
+});
+$('#addCarton').addEventListener('click', ()=>{
+  cartons.push({name:`箱型 ${String.fromCharCode(65+cartons.length)}`, l:50, w:40, h:35});
+  renderCartons(); renderResults();
+});
+
+$('#pBoardT').addEventListener('input', e=>{
+  const mm = parseFloat(e.target.value) || 0;
+  cfg.thickness = mm / 10;
+  cfg.gsm = gsmFor(mm);
+  renderResults();
+});
+$('#pLw').addEventListener('input', e=>{ cfg.lwExtra = (parseFloat(e.target.value)||0) / 10; renderResults(); });
+$('#pHx').addEventListener('input', e=>{ cfg.hExtra = (parseFloat(e.target.value)||0) / 10; renderResults(); });
+$('#pGap').addEventListener('input', e=>{ cfg.gap = toCm(parseFloat(e.target.value)||0); renderResults(); });
+$('#pDiv').addEventListener('change', e=>{ cfg.divisor = +e.target.value; renderResults(); });
+$('#pGoal').addEventListener('change', e=>{ cfg.goal = e.target.value; renderResults(); });
+$('#pPalletH').addEventListener('input', e=>{ cfg.palletH = toCm(parseFloat(e.target.value)||0); renderResults(); });
+$('#pSide').addEventListener('change', e=>{ cfg.allowSide = +e.target.value; renderResults(); });
+$('#btnExport').addEventListener('click', exportCsv);
+
+/* ============ 单位切换 ============ */
+function refreshDivOptions(){
+  const sel = $('#pDiv');
+  const cur = +sel.value;
+  const map = isM()
+    ? {6000:'空运 6000', 5000:'快递 5000', 8000:'专线 8000', 1000000:'海运 CBM'}
+    : {6000:'空运 166', 5000:'快递 139', 8000:'专线 222', 1000000:'海运 CBM'};
+  sel.innerHTML = Object.keys(map).map(v =>
+    `<option value="${v}"${+v === cur ? ' selected' : ''}>${map[v]}</option>`).join('');
+}
+
+function setUnit(u){
+  unit = u;
+  document.querySelectorAll('.unit-switch button').forEach(b =>
+    b.classList.toggle('on', b.dataset.unit === u));
+  document.querySelectorAll('.u-len').forEach(el => el.textContent = UL());
+  $('#skuHint').textContent = `尺寸填 ${UL()}，重量填 ${UW()}`;
+  $('#pGap').value = Ln(cfg.gap, isM() ? 1 : 2);
+  $('#pPalletH').value = Ln(cfg.palletH, 0);
+  $('#pBoardT').value = fx(cfg.thickness * 10, 1);
+  $('#pLw').value = fx(cfg.lwExtra * 10, 1);
+  $('#pHx').value = fx(cfg.hExtra * 10, 1);
+  refreshDivOptions();
+  renderSkus(); renderCartons(); renderResults(); renderSiteRef();
+}
+
+document.querySelectorAll('.unit-switch button').forEach(b=>{
+  b.addEventListener('click', ()=> setUnit(b.dataset.unit));
+});
+
+/* ============ 初始化 ============ */
+renderSites(); renderSkus(); renderCartons(); renderSiteRef();
+setUnit('metric');
+setMode('reverse');
+</script>
+</body>
+</html>
