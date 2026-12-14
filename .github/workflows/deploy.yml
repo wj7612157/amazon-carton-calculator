@@ -1,0 +1,42 @@
+name: Deploy to EdgeOne Makers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: edgeone-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run regression tests
+        run: node tests/algo.test.js
+
+      - name: Install EdgeOne CLI
+        run: npm install -g edgeone
+
+      - name: Prepare deploy folder
+        run: |
+          mkdir -p .deploy
+          cp index.html .deploy/
+
+      - name: Deploy to EdgeOne Makers
+        run: |
+          edgeone makers deploy .deploy \
+            -n amazon-carton-calculator \
+            -e production \
+            -a global \
+            -t "${{ secrets.EDGEONE_API_TOKEN }}" \
+            --json
