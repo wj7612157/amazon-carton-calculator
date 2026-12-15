@@ -35,7 +35,8 @@ body{
   font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
 }
 .wrap{max-width:1440px;margin:0 auto;padding:22px 22px 64px}
-h1{font-size:17px;font-weight:600;margin:0;letter-spacing:-.01em}
+h1{font-size:17px;font-weight:600;margin:0;letter-spacing:-.01em;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ver{font-size:11px;font-weight:500;color:var(--dim2);letter-spacing:0;font-variant-numeric:tabular-nums}
 .sub{color:var(--dim2);font-size:12px;margin:3px 0 0}
 .brand{display:flex;align-items:flex-start;gap:10px}
 .logo{width:30px;height:30px;border-radius:8px;background:var(--primary);display:flex;
@@ -121,14 +122,14 @@ select{cursor:pointer}
   margin-bottom:14px;overflow:hidden}
 .sku-card-h{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;
   justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;background:#fafbfc}
-.sku-name{font-size:13.5px;font-weight:600}
-.sku-meta{font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.sku-name{font-size:15px;font-weight:600}
+.sku-meta{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
 .sku-card-b{padding:16px}
 
-table{width:100%;border-collapse:collapse;font-size:12px}
-th{text-align:left;font-weight:500;color:var(--dim);font-size:11px;padding:8px 10px;
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:500;color:var(--dim);font-size:11.5px;padding:9px 10px;
   border-bottom:1px solid var(--border);white-space:nowrap;background:#fafbfc;letter-spacing:.02em}
-td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+td{padding:10px;border-bottom:1px solid var(--border);vertical-align:middle}
 tbody tr{transition:background .12s ease}
 tbody tr:hover{background:#f9fafc}
 tr:last-child td{border-bottom:0}
@@ -137,8 +138,8 @@ td.num,th.num{font-variant-numeric:tabular-nums;text-align:right;white-space:now
 .best-row:hover{background:#eaf8f1}
 .best-row td{border-bottom-color:var(--ok-line)}
 
-.badge{display:inline-flex;align-items:center;gap:4px;padding:2.5px 7px;border-radius:5px;
-  font-size:10.5px;font-weight:500;white-space:nowrap;line-height:1.5}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:5px;
+  font-size:11px;font-weight:500;white-space:nowrap;line-height:1.5}
 .b-ok{background:var(--ok-soft);color:var(--ok)}
 .b-warn{background:var(--warn-soft);color:var(--warn)}
 .b-bad{background:var(--bad-soft);color:var(--bad)}
@@ -152,22 +153,22 @@ td.num,th.num{font-variant-numeric:tabular-nums;text-align:right;white-space:now
 .kpi .v small{font-size:11px;font-weight:400;color:var(--dim);margin-left:2px}
 
 .rec{background:#f7faff;border:1px solid var(--primary-line);border-left:3px solid var(--primary);
-  border-radius:10px;padding:14px 16px;margin-bottom:14px}
-.rec-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:11px;flex-wrap:wrap}
-.rec-dim{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.6px;line-height:1.2}
-.rec-dim span{font-size:12px;font-weight:400;color:var(--dim);letter-spacing:0;margin-left:4px}
+  border-radius:10px;padding:18px 20px;margin-bottom:16px}
+.rec-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.rec-dim{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.8px;line-height:1.2}
+.rec-dim span{font-size:12.5px;font-weight:400;color:var(--dim);letter-spacing:0;margin-left:5px}
 
-.tagline{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
-.tag{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:3.5px 8px;
-  font-size:11px;color:var(--dim)}
+.tagline{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tag{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:5px 11px;
+  font-size:12.5px;color:var(--dim)}
 .tag b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
 
-.diagram{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:12px;
-  padding-top:12px;border-top:1px dashed var(--border)}
+.diagram{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin-top:14px;
+  padding-top:14px;border-top:1px dashed var(--border)}
 .dg{text-align:center}
 .dg svg{display:block;margin:0 auto}
-.dg-cap{font-size:10.5px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums}
-.dg-note{font-size:11.5px;color:var(--dim);margin-top:10px;line-height:1.75;width:100%}
+.dg-cap{font-size:11px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums}
+.dg-note{font-size:12.5px;color:var(--dim);margin-top:10px;line-height:1.75;width:100%}
 .dg-note b{color:var(--text);font-weight:600}
 
 .empty{text-align:center;color:var(--dim2);font-size:12.5px;padding:52px 20px}
@@ -222,7 +223,7 @@ td.num,th.num{font-variant-numeric:tabular-nums;text-align:right;white-space:now
       </svg>
     </span>
     <div>
-      <h1>亚马逊箱规计算器</h1>
+      <h1>亚马逊箱规计算器<span class="ver">v1.2.0 · 2026-12-15</span></h1>
       <p class="sub">内盒尺寸 → 外箱尺寸与毛重 · 按站点规则自动校验</p>
     </div>
   </div>
