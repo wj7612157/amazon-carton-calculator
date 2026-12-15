@@ -68,15 +68,46 @@ function calcCartonForSku(sku,carton){
     gross,tare:tare(outer,cfg.gsm),vol:fit.dims[0]*fit.dims[1]*fit.dims[2],
     itemVol:fit.count*sku.l*sku.w*sku.h};
 }
+const OVERSIZE={maxLong:73.7,maxOther:63.5,maxWeight:30,hbLong:150,hbGirth:300};
+for(const s of Object.values(SITES)) if(s.id!=='jp') s.oversize=OVERSIZE;
+
+function oversizeRec(sku,siteId,qty){
+  const s=SITES[siteId];
+  const t=cfg.thickness,lw=cfg.lwExtra,hx=cfg.hExtra;
+  const innerRaw=[sku.l,sku.w,sku.h];
+  const outerRaw=[innerRaw[0]+2*t+lw,innerRaw[1]+2*t+lw,innerRaw[2]+2*t+hx];
+  const ord=[0,1,2].sort((i,j)=>outerRaw[j]-outerRaw[i]);
+  const outer=ord.map(i=>outerRaw[i]);
+  const inner=ord.map(i=>innerRaw[i]);
+  const gross=sku.weight+tare(outer,cfg.gsm);
+  const girth=outer[0]+2*(outer[1]+outer[2]);
+  const os=s.oversize;
+  let tier,tierText;
+  if(os&&outer[0]<=os.maxLong+1e-6&&outer[1]<=os.maxOther+1e-6&&gross<=os.maxWeight+1e-6){
+    tier='single';tierText='单件大件例外';
+  }else if(os&&outer[0]<=os.hbLong+1e-6&&girth<=os.hbGirth+1e-6){
+    tier='hb';tierText='重型大件（需注册 H&B）';
+  }else{
+    tier='over';tierText='超规，标准 FBA 仓不接收';
+  }
+  return {n:1,boxes:qty,outer,inner,layers:[1,1,1],faces:inner,gross,tare:tare(outer,cfg.gsm),
+    util:1,exact:true,lastBox:1,tier,tierText,girth,oversize:true};
+}
+
 function recommendForSku(sku,siteId){
   const s=SITES[siteId];
   const t=cfg.thickness,gap=cfg.gap,lw=cfg.lwExtra,hx=cfg.hExtra;
   const item=[sku.l,sku.w,sku.h];
   const qty=Math.max(1,Math.floor(sku.qty||0));
+  const sd=[...item].sort((a,b)=>b-a);
+  const stdSizeOk=s.dimMode==='side'
+    ? sd[0]<=s.maxSide+1e-9
+    : (sd[0]<=s.maxDims[0]+1e-9&&sd[1]<=s.maxDims[1]+1e-9&&sd[2]<=s.maxDims[2]+1e-9&&(item[0]+item[1]+item[2])<=s.maxSum+1e-9);
+  if(!stdSizeOk||sku.weight>s.maxWeight+1e-9)return oversizeRec(sku,siteId,qty);
+
   let wLimit=s.maxWeight;
   if(cfg.goal==='nolabel')wLimit=Math.min(s.maxWeight,s.labelAt-0.01);
   const capDim=s.dimMode==='side'?s.maxSide:s.maxDims[0];
-  if(Math.max(sku.l,sku.w,sku.h)>capDim+1e-9)return null;
   const capMax=wLimit/Math.max(sku.weight,1e-6);
   let best=null; const seen=new Set();
   for(const p of PERMS){
@@ -226,11 +257,24 @@ eq('澳洲 22.7 超限', checkSite([50,40,30],22.7,'au').ok, false);
 eq('日本 40.1 超限', checkSite([50,40,30],40.1,'jp').ok, false);
 eq('日本 15kg 贴标', checkSite([50,40,30],15,'jp').labels.length>=1, true);
 
-console.log('\n[10] 无解分支');
+console.log('\n[10] 内盒超限三级分支');
 {
-  cfg.thickness=0.75; cfg.hExtra=1;
-  eq('内盒超 63.5 无解', recommendForSku({l:70,w:50,h:40,weight:5,qty:50},'na'), null);
-  cfg.thickness=0.5; cfg.hExtra=0;
+  cfg.thickness=0.75; cfg.gsm=950; cfg.lwExtra=0.5; cfg.hExtra=1;
+  const r1=recommendForSku({l:70,w:50,h:40,weight:6,qty:50},'na');
+  eq('70×50×40 → 单件大件', r1 && r1.tier, 'single');
+  eq('单件大件 每箱1件', r1.n, 1);
+  eq('外箱 72×52×42.5', r1.outer.map(v=>+v.toFixed(1)), [72,52,42.5]);
+  eq('日本无例外 → 超规', recommendForSku({l:70,w:50,h:40,weight:6,qty:50},'jp').tier, 'over');
+
+  const r2=recommendForSku({l:100,w:50,h:40,weight:6,qty:20},'na');
+  eq('100×50×40 → 重型大件', r2.tier, 'hb');
+  eq('H&B 仍给外箱', r2.outer.length, 3);
+
+  const r3=recommendForSku({l:90,w:60,h:60,weight:35,qty:20},'na');
+  eq('90×60×60/35kg → 超规', r3.tier, 'over');
+  eq('超规仍返回结果（不 null）', !!r3, true);
+
+  cfg.thickness=0.5; cfg.gsm=750; cfg.lwExtra=0; cfg.hExtra=0;
 }
 
 console.log('\n[11] 贴标控制模式（按各站贴标线）');
@@ -293,6 +337,64 @@ console.log('\n[15] 网格步长（10 格必须画全）');
   eq('18 格画 17 条线', gridSteps(18,96).length, 17);
   eq('30 格画 29 条线', gridSteps(30,96).length, 29);
   eq('过密(60格)才采样', gridSteps(60,96).length < 59, true);
+}
+
+console.log('\n[16] 费用估算（美国 FBA 2026 非旺季低价档 + 头程）');
+{
+  const US_FBA={
+    smallStd:[[2,2.43],[4,2.49],[6,2.56],[8,2.66],[10,2.77],[12,2.82],[14,2.92],[16,2.95]],
+    largeStd:[[4,2.91],[8,3.13],[12,3.38],[16,3.78],[20,4.22],[24,4.60],[28,4.75],[32,5.00],[36,5.10],[40,5.28],[44,5.44],[48,5.85]],
+    extraLarge:[{max:50,base:25.56,perLb:0.38,from:1},{max:70,base:36.55,perLb:0.75,from:51},
+      {max:150,base:50.55,perLb:0.75,from:71},{max:Infinity,base:194.18,perLb:0.19,from:151}]
+  };
+  const usSizeTier=(sku)=>{
+    const d=[sku.l,sku.w,sku.h].sort((a,b)=>b-a);
+    const i1=d[0]/2.54,i2=d[1]/2.54,i3=d[2]/2.54;
+    const lb=sku.weight/0.45359237;
+    if(lb<=1&&i1<=15&&i2<=12&&i3<=0.75)return 'small';
+    if(lb<=20&&i1<=18&&i2<=14&&i3<=8)return 'large';
+    if(lb<=50&&i1<=37&&i2<=28&&i3<=20)return 'smallOversize';
+    if(lb<=50&&i1<=59&&i2<=33&&i3<=33)return 'largeOversize';
+    return 'extraLarge';
+  };
+  const usFbaFee=(sku)=>{
+    const t=usSizeTier(sku);
+    const d=[sku.l,sku.w,sku.h].sort((a,b)=>b-a);
+    const i1=d[0]/2.54,i2=d[1]/2.54,i3=d[2]/2.54;
+    const lb=sku.weight/0.45359237,oz=lb*16;
+    const chargeLb=Math.max(lb,(i1*i2*i3)/139);
+    if(t==='small'){for(const[m,f]of US_FBA.smallStd)if(oz<=m+1e-9)return {tier:t,fee:f,chargeLb};return {tier:t,fee:2.95,chargeLb};}
+    if(t==='large'){
+      if(oz<=48){for(const[m,f]of US_FBA.largeStd)if(oz<=m+1e-9)return {tier:t,fee:f,chargeLb};}
+      const extra=Math.max(0,Math.ceil((chargeLb*16-48)/4));
+      return {tier:t,fee:6.15+extra*0.08,chargeLb};
+    }
+    if(t==='smallOversize')return {tier:t,fee:6.78+Math.max(0,chargeLb-1)*0.38,chargeLb};
+    if(t==='largeOversize')return {tier:t,fee:8.58+Math.max(0,chargeLb-1)*0.38,chargeLb};
+    for(const r of US_FBA.extraLarge)if(chargeLb<=r.max+1e-9)return {tier:t,fee:r.base+Math.max(0,chargeLb-r.from)*r.perLb,chargeLb};
+    return null;
+  };
+  const freightPerBox=(outer,gross,mode,rate)=>{
+    const f={sea:{unit:'kg',divisor:6000},seaLCL:{unit:'cbm'},air:{unit:'kg',divisor:6000},express:{unit:'kg',divisor:5000}}[mode];
+    const vol=outer[0]*outer[1]*outer[2];
+    if(f.unit==='cbm')return (vol/1e6)*rate;
+    return Math.max(gross,vol/f.divisor)*rate;
+  };
+
+  const a=usFbaFee({l:20,w:15,h:8,weight:0.35});
+  eq('20×15×8/0.35kg → 大号标准', a.tier, 'large');
+  eq('12-16oz 档 $3.78', a.fee, 3.78);
+
+  const b=usFbaFee({l:30,w:25,h:15,weight:1.2});
+  eq('30×25×15/1.2kg → 大号标准', b.tier, 'large');
+  eq('~42oz（2.5–2.75lb 档）$5.44', b.fee, 5.44);
+
+  const c=usFbaFee({l:70,w:50,h:40,weight:6});
+  eq('70×50×40/6kg → 小号大件', c.tier, 'smallOversize');
+  eq('小号大件 $29.76', +c.fee.toFixed(2), 29.76);
+
+  eq('海派 72×52×42.5 毛7.71 → ¥312.9', +freightPerBox([72,52,42.5],7.71,'sea',11.8).toFixed(1), 312.9);
+  eq('海卡 同箱 → ¥190.9', +freightPerBox([72,52,42.5],7.71,'seaLCL',1200).toFixed(1), 190.9);
 }
 
 console.log('\n[13] 性能');

@@ -300,6 +300,23 @@ td.num,th.num{font-variant-numeric:tabular-nums;text-align:right;white-space:now
           </div>
         </div>
         <div class="divider"></div>
+        <p class="section-t">运费估算（头程 + FBA 配送费）</p>
+        <div class="param-grid">
+          <div class="field">
+            <label>头程运输方式</label>
+            <select id="pFreight">
+              <option value="sea" selected>海派（元/kg）</option>
+              <option value="seaLCL">海卡（元/CBM）</option>
+              <option value="air">空派（元/kg）</option>
+              <option value="express">快递（元/kg）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>头程单价 <b class="u-fix" id="pFreightUnit">元/kg</b></label>
+            <input type="number" id="pFreightRate" value="11.8" min="0" step="0.1">
+          </div>
+        </div>
+        <div class="divider"></div>
         <p class="section-t">托盘设置</p>
         <div class="param-grid">
           <div class="field">
@@ -387,6 +404,11 @@ const SITES = {
   }
 };
 
+/* 单件大件例外：箱内仅 1 件、且商品本身超 63.5cm 时，箱最长边可放宽到 73.7cm、重量 30kg。
+   再往上需注册 Heavy & Bulky：最长边 150cm、围长 3m。日本站无此例外。 */
+const OVERSIZE = { maxLong: 73.7, maxOther: 63.5, maxWeight: 30, hbLong: 150, hbGirth: 300 };
+for (const s of Object.values(SITES)) if (s.id !== 'jp') s.oversize = OVERSIZE;
+
 /* ============ 状态 ============ */
 let mode = 'reverse';
 let picked = ['na','eu','jp'];
@@ -399,7 +421,7 @@ let cartons = [
 let skus = [
   {name:'产品 1', l:20, w:15, h:8, weight:0.35, qty:500}
 ];
-const cfg = { thickness:0.75, gsm:950, lwExtra:0.5, hExtra:1, gap:0, divisor:6000, goal:'nolabel', palletH:15, allowSide:0 };
+const cfg = { thickness:0.75, gsm:950, lwExtra:0.5, hExtra:1, gap:0, divisor:6000, goal:'nolabel', palletH:15, allowSide:0, freight:{mode:'sea', rate:11.8} };
 
 /* ============ 单位 ============ */
 let unit = 'metric';
@@ -572,6 +594,113 @@ function calcCartonForSku(sku, carton){
   };
 }
 
+/* 内盒本身已超标准限制：每箱 1 件，按例外档位分级（不返回 null） */
+function oversizeRec(sku, siteId, qty){
+  const s = SITES[siteId];
+  const t = cfg.thickness, lw = cfg.lwExtra, hx = cfg.hExtra;
+  const innerRaw = [sku.l, sku.w, sku.h];                       // 用户填的长/宽/高
+  const outerRaw = [innerRaw[0]+2*t+lw, innerRaw[1]+2*t+lw, innerRaw[2]+2*t+hx];
+  const ord = [0,1,2].sort((i,j)=>outerRaw[j]-outerRaw[i]);
+  const outer = ord.map(i=>outerRaw[i]);
+  const inner = ord.map(i=>innerRaw[i]);
+  const gross = sku.weight + tare(outer, cfg.gsm);
+  const girth = outer[0] + 2*(outer[1]+outer[2]);
+  const os = s.oversize;
+
+  let tier, tierText;
+  if (os && outer[0] <= os.maxLong+1e-6 && outer[1] <= os.maxOther+1e-6 && gross <= os.maxWeight+1e-6){
+    tier = 'single';  tierText = '单件大件例外';
+  } else if (os && outer[0] <= os.hbLong+1e-6 && girth <= os.hbGirth+1e-6){
+    tier = 'hb';      tierText = '重型大件（需注册 H&B）';
+  } else {
+    tier = 'over';    tierText = '超规，标准 FBA 仓不接收';
+  }
+
+  return {
+    n:1, boxes:qty, outer, inner,
+    layers:[1,1,1], faces: inner,
+    gross, tare: tare(outer, cfg.gsm),
+    util: 1,
+    exact:true, lastBox:1,
+    tier, tierText, girth, oversize:true
+  };
+}
+
+/* ============ 运费估算（美国站） ============ */
+/* 2026-01-15 ~ 2026-10-14 非旺季，低价商品档（售价 <$10）FBA 配送费，未含 3.5% 燃油附加费 */
+const US_FBA = {
+  smallStd: [[2,2.43],[4,2.49],[6,2.56],[8,2.66],[10,2.77],[12,2.82],[14,2.92],[16,2.95]],
+  largeStd: [[4,2.91],[8,3.13],[12,3.38],[16,3.78],[20,4.22],[24,4.60],[28,4.75],[32,5.00],[36,5.10],[40,5.28],[44,5.44],[48,5.85]],
+  extraLarge: [
+    {max:50,  base:25.56, perLb:0.38, from:1},
+    {max:70,  base:36.55, perLb:0.75, from:51},
+    {max:150, base:50.55, perLb:0.75, from:71},
+    {max:Infinity, base:194.18, perLb:0.19, from:151}
+  ]
+};
+
+/* 按美国 FBA 尺寸分段判定（用单件内盒尺寸 + 重量） */
+function usSizeTier(sku){
+  const d = [sku.l, sku.w, sku.h].sort((a,b)=>b-a);
+  const i1 = d[0]/2.54, i2 = d[1]/2.54, i3 = d[2]/2.54;
+  const lb = sku.weight / 0.45359237;
+  if (lb <= 1  && i1 <= 15 && i2 <= 12 && i3 <= 0.75) return 'small';
+  if (lb <= 20 && i1 <= 18 && i2 <= 14 && i3 <= 8)    return 'large';
+  if (lb <= 50 && i1 <= 37 && i2 <= 28 && i3 <= 20)   return 'smallOversize';
+  if (lb <= 50 && i1 <= 59 && i2 <= 33 && i3 <= 33)   return 'largeOversize';
+  return 'extraLarge';
+}
+
+const US_TIER_LABEL = {small:'小号标准', large:'大号标准', smallOversize:'小号大件', largeOversize:'大号大件', extraLarge:'超大件'};
+
+/* 单件 FBA 配送费（美元）；发货重量 = max(实重, 体积重 in³÷139) */
+function usFbaFee(sku){
+  const t = usSizeTier(sku);
+  const d = [sku.l, sku.w, sku.h].sort((a,b)=>b-a);
+  const i1 = d[0]/2.54, i2 = d[1]/2.54, i3 = d[2]/2.54;
+  const lb = sku.weight / 0.45359237;
+  const oz = lb * 16;
+  const volLb = (i1*i2*i3) / 139;
+  const chargeLb = Math.max(lb, volLb);
+  const chargeOz = chargeLb * 16;
+  const label = US_TIER_LABEL[t];
+
+  if (t === 'small'){
+    for (const [maxOz, fee] of US_FBA.smallStd) if (oz <= maxOz + 1e-9) return {tier:t, label, fee, chargeLb};
+    return {tier:t, label, fee: 2.95, chargeLb};
+  }
+  if (t === 'large'){
+    if (oz <= 48){
+      for (const [maxOz, fee] of US_FBA.largeStd) if (oz <= maxOz + 1e-9) return {tier:t, label, fee, chargeLb};
+    }
+    const extra = Math.max(0, Math.ceil((chargeOz - 48) / 4));
+    return {tier:t, label, fee: 6.15 + extra * 0.08, chargeLb};
+  }
+  if (t === 'smallOversize') return {tier:t, label, fee: 6.78 + Math.max(0, chargeLb - 1) * 0.38, chargeLb};
+  if (t === 'largeOversize') return {tier:t, label, fee: 8.58 + Math.max(0, chargeLb - 1) * 0.38, chargeLb};
+  for (const r of US_FBA.extraLarge){
+    if (chargeLb <= r.max + 1e-9)
+      return {tier:t, label, fee: r.base + Math.max(0, chargeLb - r.from) * r.perLb, chargeLb};
+  }
+  return null;
+}
+
+/* 头程：按 kg（实重/体积重取大）或按 CBM */
+const FREIGHT = {
+  sea:     {name:'海派', unit:'kg',  rate:11.8, divisor:6000},
+  seaLCL:  {name:'海卡', unit:'cbm', rate:1200},
+  air:     {name:'空派', unit:'kg',  rate:30,   divisor:6000},
+  express: {name:'快递', unit:'kg',  rate:50,   divisor:5000}
+};
+
+function freightPerBox(outer, gross){
+  const f = FREIGHT[cfg.freight.mode] || FREIGHT.sea;
+  const volCm3 = outer[0]*outer[1]*outer[2];
+  if (f.unit === 'cbm') return (volCm3 / 1e6) * cfg.freight.rate;
+  const volKg = volCm3 / f.divisor;
+  return Math.max(gross, volKg) * cfg.freight.rate;
+}
+
 /* 反推：以「箱子容量」为基准枚举 —— 装多少件就是多少件，容量与每箱件数永远一致 */
 function recommendForSku(sku, siteId){
   const s = SITES[siteId];
@@ -579,11 +708,18 @@ function recommendForSku(sku, siteId){
   const item = [sku.l, sku.w, sku.h];
   const qty = Math.max(1, Math.floor(sku.qty || 0));
 
+  // 内盒本身超过标准限制 → 走单件大件 / 重型大件 / 超规分支（仍返回结果）
+  const sd = [...item].sort((a,b)=>b-a);
+  const stdSizeOk = s.dimMode === 'side'
+    ? sd[0] <= s.maxSide + 1e-9
+    : (sd[0] <= s.maxDims[0]+1e-9 && sd[1] <= s.maxDims[1]+1e-9 && sd[2] <= s.maxDims[2]+1e-9
+       && (item[0]+item[1]+item[2]) <= s.maxSum+1e-9);
+  if (!stdSizeOk || sku.weight > s.maxWeight + 1e-9) return oversizeRec(sku, siteId, qty);
+
   let wLimit = s.maxWeight;
   if (cfg.goal === 'nolabel') wLimit = Math.min(s.maxWeight, s.labelAt - 0.01);
 
   const capDim = s.dimMode === 'side' ? s.maxSide : s.maxDims[0];
-  if (Math.max(sku.l, sku.w, sku.h) > capDim + 1e-9) return null;
 
   const capMax = wLimit / Math.max(sku.weight, 1e-6);
   let best = null;
@@ -917,6 +1053,11 @@ function renderForward(){
           <span class="tag">计费重 <b>${Wn(cw)}</b> ${UW()}</span>
           <span class="tag">${vw>b.gross?'抛货（按体积计费）':'重货（按实重计费）'}</span>
         </div>
+        <div class="tagline" style="margin-top:6px">
+          <span class="tag">头程(${(FREIGHT[cfg.freight.mode]||FREIGHT.sea).name}) <b>¥${fx(freightPerBox(b.outer,b.gross),1)}</b>/箱</span>
+          <span class="tag">≈ <b>¥${fx(freightPerBox(b.outer,b.gross)/Math.max(1,b.count),1)}</b>/件</span>
+          ${(() => { const f = usFbaFee(sku); return f ? `<span class="tag">FBA配送费(美) <b>$${fx(f.fee,2)}</b>/件</span>` : ''; })()}
+        </div>
         ${packingDiagram(b.inner, b.layers, b.faces, b.count)}
       </div>`;
     }
@@ -974,17 +1115,25 @@ function renderReverse(){
       </div>
       <div class="sku-card-b">`;
 
-    const first = rows.find(r=>r.rec);
+    const first = rows.find(r => r.rec && r.rec.tier !== 'over') || rows.find(r => r.rec);
     if (!first){
-      html += `<div class="empty" style="padding:24px">所有站点都无法给出合规方案：内盒本身可能已超过尺寸或重量上限，或箱体低于最小值。</div></div></div>`;
+      html += `<div class="empty" style="padding:24px">所有站点都无法给出方案。</div></div></div>`;
       continue;
     }
 
     const r0 = first.rec;
+    const tierBadge = r0.tier
+      ? `<span class="badge ${r0.tier === 'over' ? 'b-bad' : 'b-warn'}" style="margin-left:6px">${esc(r0.tierText)}</span>`
+      : '';
+    const fr = FREIGHT[cfg.freight.mode] || FREIGHT.sea;
+    const fpb = freightPerBox(r0.outer, r0.gross);
+    const fpbPiece = fpb / Math.max(1, r0.n);
+    const fba = usFbaFee(sku);
+
     html += `<div class="rec">
       <div class="rec-top">
         <div>
-          <div style="font-size:11.5px;color:var(--dim);margin-bottom:2px">推荐外箱（${SITES[first.id].label}站规则）</div>
+          <div style="font-size:11.5px;color:var(--dim);margin-bottom:2px">推荐外箱（${SITES[first.id].label}站规则）${tierBadge}</div>
           <div class="rec-dim">${Ln(r0.outer[0])} × ${Ln(r0.outer[1])} × ${Ln(r0.outer[2])}<span>${UL()} 外尺寸</span></div>
         </div>
         <div style="text-align:right">
@@ -998,6 +1147,11 @@ function renderReverse(){
         <span class="tag">毛重 <b>${Wn(r0.gross)}</b> ${UW()}</span>
         <span class="tag">皮重 <b>${Wn(r0.tare)}</b> ${UW()}</span>
         <span class="tag">体积利用 <b>${fx(r0.util*100,0)}%</b></span>
+      </div>
+      <div class="tagline" style="margin-top:6px">
+        <span class="tag">头程(${fr.name}) <b>¥${fx(fpb,1)}</b>/箱</span>
+        <span class="tag">≈ <b>¥${fx(fpbPiece,1)}</b>/件</span>
+        ${fba ? `<span class="tag">FBA配送费(美) <b>$${fx(fba.fee,2)}</b>/件</span>` : ''}
       </div>
       ${packingDiagram(r0.inner, r0.layers, r0.faces, r0.n)}
     </div>`;
@@ -1019,15 +1173,23 @@ function renderReverse(){
       const vw = rec.outer[0]*rec.outer[1]*rec.outer[2] / cfg.divisor;
       const cw = Math.max(rec.gross, vw);
       const chk = checkSite(rec.outer, rec.gross, id);
-      html += `<tr class="${id===first.id?'best-row':''}">
-        <td>${s.label}${id===first.id?' <span class="badge b-primary">推荐</span>':''}</td>
+      const isBest = id === first.id && first.rec.tier !== 'over';
+      let status;
+      if (rec.tier === 'over')        status = `<span class="badge b-bad">超规</span>`;
+      else if (rec.tier === 'hb')     status = `<span class="badge b-warn">重型大件</span>`;
+      else if (rec.tier === 'single') status = `<span class="badge b-warn">单件大件</span>`;
+      else status = chk.labels.length
+        ? `<span class="badge b-warn">需贴标</span>`
+        : `<span class="badge b-ok">合规</span>`;
+      html += `<tr class="${isBest?'best-row':''}">
+        <td>${s.label}${isBest?' <span class="badge b-primary">推荐</span>':''}</td>
         <td class="num">${Ln(rec.outer[0])}×${Ln(rec.outer[1])}×${Ln(rec.outer[2])}</td>
         <td class="num"><b>${rec.n}</b></td>
         <td class="num">${rec.boxes}</td>
         <td class="num">${Wn(rec.gross)}</td>
         <td class="num">${Wn(vw)}</td>
         <td class="num">${Wn(cw)}</td>
-        <td>${chk.labels.length?`<span class="badge b-warn">需贴标</span>`:`<span class="badge b-ok">合规</span>`}</td>
+        <td>${status}</td>
       </tr>`;
     }
     html += `</tbody></table></div>`;
@@ -1200,6 +1362,15 @@ $('#pHx').addEventListener('input', e=>{ cfg.hExtra = (parseFloat(e.target.value
 $('#pGap').addEventListener('input', e=>{ cfg.gap = toCm(parseFloat(e.target.value)||0); renderResults(); });
 $('#pDiv').addEventListener('change', e=>{ cfg.divisor = +e.target.value; renderResults(); });
 $('#pGoal').addEventListener('change', e=>{ cfg.goal = e.target.value; renderResults(); });
+$('#pFreight').addEventListener('change', e=>{
+  cfg.freight.mode = e.target.value;
+  const f = FREIGHT[cfg.freight.mode] || FREIGHT.sea;
+  cfg.freight.rate = f.rate;
+  $('#pFreightRate').value = f.rate;
+  $('#pFreightUnit').textContent = f.unit === 'cbm' ? '元/CBM' : '元/kg';
+  renderResults();
+});
+$('#pFreightRate').addEventListener('input', e=>{ cfg.freight.rate = parseFloat(e.target.value) || 0; renderResults(); });
 $('#pPalletH').addEventListener('input', e=>{ cfg.palletH = toCm(parseFloat(e.target.value)||0); renderResults(); });
 $('#pSide').addEventListener('change', e=>{ cfg.allowSide = +e.target.value; renderResults(); });
 $('#btnExport').addEventListener('click', exportCsv);
